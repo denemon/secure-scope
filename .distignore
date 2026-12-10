@@ -1,5 +1,6 @@
 /.claude
 /.git
+/.gitattributes
 /.gitignore
 /.phpunit.result.cache
 /.distignore

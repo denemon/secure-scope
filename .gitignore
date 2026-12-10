@@ -3,6 +3,7 @@
 
 # Track .gitignore itself
 !.gitignore
+!.gitattributes
 !.distignore
 !.wp-env.json
 !.wp-env.wp60.json

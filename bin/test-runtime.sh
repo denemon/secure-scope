@@ -34,7 +34,7 @@ for current_config in "${configs[@]}"; do
         run_wp plugin check pyro-scope -- \
             --format=strict-table \
             --exclude-directories=bin,tests,vendor,node_modules \
-            --exclude-files=.DS_Store,.distignore,.gitignore,.wp-env.json,.wp-env.wp60.json,AGENTS.md,CLAUDE.md,composer.json,composer.lock,package.json,package-lock.json,phpcs.xml.dist,phpunit.xml.dist,pyro-scope-3.5.2.zip
+            --exclude-files=.DS_Store,.distignore,.gitattributes,.gitignore,.wp-env.json,.wp-env.wp60.json,AGENTS.md,CLAUDE.md,composer.json,composer.lock,package.json,package-lock.json,phpcs.xml.dist,phpunit.xml.dist,pyro-scope-3.5.2.zip
     fi
 
     if [[ "$current_config" == ".wp-env.wp60.json" ]]; then

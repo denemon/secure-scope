@@ -9,6 +9,6 @@
         "check": "npm audit --audit-level=high && node --check assets/js/pyro-scope-admin.js && npm run test:runtime && npm run test:object-cache && npm run test:release"
     },
     "devDependencies": {
-        "@wordpress/env": "11.8.0"
+        "@wordpress/env": "^12.3.0"
     }
 }
