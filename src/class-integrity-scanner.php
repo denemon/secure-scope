@@ -83,7 +83,8 @@ final class Integrity_Scanner {
 				} elseif ( ! is_readable( $full_path ) ) {
 					$finding = 'File Unreadable: ' . $file_path;
 				} else {
-					$local_checksum = md5_file( $full_path );
+					// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unreadable or concurrently deleted files are reported as integrity findings.
+					$local_checksum = @md5_file( $full_path );
 					if ( ! is_string( $local_checksum ) ) {
 						$finding = 'File Unreadable: ' . $file_path;
 					} elseif ( $local_checksum !== $checksums[ $file_path ] ) {
@@ -105,7 +106,9 @@ final class Integrity_Scanner {
 			$state['phase'] = 'added';
 			foreach ( array( 'wp-admin', 'wp-includes' ) as $core_directory ) {
 				$directory = wp_normalize_path( ABSPATH . $core_directory );
-				if ( is_dir( $directory ) ) {
+				if ( is_link( $directory ) ) {
+					$errors[] = 'Core directory is a symlink: ' . $core_directory;
+				} elseif ( is_dir( $directory ) ) {
 					$state['directories'][] = $directory;
 				}
 			}

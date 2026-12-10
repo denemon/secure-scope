@@ -128,8 +128,7 @@ final class Scan_Controller {
 		try {
 			$step_complete = $this->runner->run_step( $scan_data, $step );
 		} catch ( \Throwable ) {
-			$scan_data['log'][]           = 'Scan step failed: ' . $step . '.';
-			$scan_data['scan_incomplete'] = true;
+			$this->record_step_failure( $scan_data, $step );
 		}
 		if ( $step_complete ) {
 			array_shift( $session['steps'] );
@@ -212,8 +211,7 @@ final class Scan_Controller {
 					array_shift( $session['steps'] );
 				}
 			} catch ( \Throwable ) {
-				$scan_data['log'][]           = 'Scan step failed: ' . $step . '.';
-				$scan_data['scan_incomplete'] = true;
+				$this->record_step_failure( $scan_data, $step );
 				array_shift( $session['steps'] );
 			}
 			// バッチごとに保存する。予算内で複数バッチ進めるので、まとめて最後に
@@ -255,6 +253,18 @@ final class Scan_Controller {
 				$this->session->forget( $owner );
 				$this->session->release( $owner );
 			}
+		}
+	}
+
+	/** @param array<string, mixed> $scan_data */
+	private function record_step_failure( array &$scan_data, string $step ): void {
+		$message                      = 'Scan step failed: ' . $step . '.';
+		$scan_data['log'][]           = $message;
+		$scan_data['scan_incomplete'] = true;
+		if ( 'integrity' === $step ) {
+			$scan_data['integrity_errors'][] = $message;
+		} elseif ( 'updates' === $step ) {
+			$scan_data['update_errors'][] = $message;
 		}
 	}
 }

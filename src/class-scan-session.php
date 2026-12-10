@@ -53,11 +53,15 @@ final class Scan_Session {
 				maybe_serialize( $new_lock )
 			)
 		);
+		if ( false === $inserted ) {
+			return false;
+		}
 		if ( 1 === $inserted ) {
 			$this->flush_lock_cache();
 			return true;
 		}
 
+		$this->flush_lock_cache();
 		$lock = get_option( Settings::LOCK_KEY, false );
 		if ( is_array( $lock ) && (int) ( $lock['expires'] ?? 0 ) > time() ) {
 			return false;
@@ -152,7 +156,12 @@ final class Scan_Session {
 
 	/** @param array{data: array<string, mixed>, steps: list<string>} $session */
 	public function store( string $owner, array $session ): bool {
-		return (bool) set_transient( Settings::SESSION_PREFIX . $owner, $session, self::TTL );
+		$key = Settings::SESSION_PREFIX . $owner;
+		if ( set_transient( $key, $session, self::TTL ) ) {
+			return true;
+		}
+
+		return get_transient( $key ) === $session;
 	}
 
 	/**

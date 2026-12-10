@@ -36,11 +36,10 @@ final class File_Scanner {
 		'Advanced Obfuscation'         => '/(eval|assert)\s*\(\s*(gzuncompress|gzinflate|base64_decode|str_rot13)\s*\(/i',
 		'File Upload Webshell'         => '/move_uploaded_file\s*\(\s*\$_FILES\s*\[\s*[\'"].*?[\'"]\s*\]\s*\[\s*[\'"]tmp_name[\'"]\s*\][^;]{0,500}\.php/i',
 		'Remote Code Execution'        => '/(include|require)(_once)?\s*[\s(]\s*\$_GET\s*\[/i',
-		'Eval Base64 Decode'           => '/\beval\s*\(\s*base64_decode\s*\(/i',
-		'User Input Include'           => '/(include|require)(_once)?\s*[\s(]\s*\$_(REQUEST|POST)\s*\[/i',
-		'User Input Eval'              => '/\beval\s*\(\s*\$_(REQUEST|POST)\s*\[/i',
+		'User Input Include'           => '/(include|require)(_once)?\s*[\s(]\s*\$_(REQUEST|POST|COOKIE)\s*\[/i',
+		'User Input Eval'              => '/\beval\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)\s*\[/i',
 		'PHP File Write From Input'    => '/file_put_contents\s*\([^;]{0,500}\.php[^;]{0,500}\$_(GET|POST|REQUEST|FILES)/is',
-		'Command Execution From Input' => '/\b(system|exec|shell_exec|passthru|popen|proc_open)\s*\([^;]*(\$_(GET|POST|REQUEST|COOKIE)|filter_input\s*\()/i',
+		'Command Execution From Input' => '/\b(system|exec|shell_exec|passthru|popen|proc_open)\s*\([^;]{0,500}(\$_(GET|POST|REQUEST|COOKIE)|filter_input\s*\()/i',
 	);
 
 	public function __construct( private readonly Settings $settings ) {
@@ -234,7 +233,10 @@ final class File_Scanner {
 	 * @return array{cause: ?string, error: ?string, path: string, state: array<string, mixed>, done: bool}
 	 */
 	private function scan_file_contents( array $state, float $deadline, int &$bytes_read ): array {
-		$path      = $state['path'];
+		$path = $state['path'];
+		if ( $state['offset'] > 0 ) {
+			clearstatcache( true, $path );
+		}
 		$is_link   = is_link( $path );
 		$link_path = $is_link ? realpath( $path ) : null;
 		if ( ! $this->is_path_in_directory( $path, ABSPATH )
@@ -253,7 +255,11 @@ final class File_Scanner {
 		$file_size = @filesize( $path );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failed stat is handled as a changed file.
 		$file_mtime = @filemtime( $path );
-		if ( $state['size'] !== $file_size || $state['mtime'] !== $file_mtime ) {
+		if ( false === $file_size
+			|| false === $file_mtime
+			|| $state['size'] !== $file_size
+			|| $state['mtime'] !== $file_mtime
+		) {
 			return compact( 'path', 'state' ) + array(
 				'cause' => null,
 				'error' => 'File changed during scan: ' . $path,
@@ -352,6 +358,16 @@ final class File_Scanner {
 		if ( ! is_string( $contents ) ) {
 			return false;
 		}
+		if ( '' === $contents ) {
+			return true;
+		}
+		/*
+		 * PHPの開始タグが無いテキストはそのまま出力されるため、
+		 * コメント風に書かれていても無害と見なさない。
+		 */
+		if ( 1 !== preg_match( '#^\s*<\?php(?:\s|$)#i', $contents ) ) {
+			return false;
+		}
 		/*
 		 * PHPの1行コメントは閉じタグでも終わる。行コメントの直後に閉じタグを置いて
 		 * スクリプトを続ける書き方はコメントだけに見えて出力を持つので、
@@ -362,7 +378,7 @@ final class File_Scanner {
 			return false;
 		}
 		$stripped = preg_replace(
-			'#^\s*<\?php\b|//[^\r\n]*|\#[^\r\n]*|/\*.*?\*/|\?>#s',
+			'#^\s*<\?php(?:\s|$)|//[^\r\n]*|\#[^\r\n]*|/\*.*?\*/|\?>#is',
 			'',
 			$contents
 		);

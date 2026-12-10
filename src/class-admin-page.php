@@ -65,6 +65,10 @@ final class Admin_Page {
 	}
 
 	public function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Permission denied.', '', array( 'response' => 403 ) );
+		}
+
 		$settings_status = $this->handle_settings_post();
 
 		// --- テンプレート変数の準備 ---
@@ -83,6 +87,10 @@ final class Admin_Page {
 	private function handle_settings_post(): ?bool {
 		if ( ! isset( $_POST['pyro_scope_save_settings'] ) ) {
 			return null;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Permission denied.', '', array( 'response' => 403 ) );
 		}
 
 		check_admin_referer( 'pyro_scope_settings_nonce' );

@@ -65,7 +65,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<?php endforeach; ?>
 			</ul>
 		</div>
-		<?php elseif ( array() === $integrity_errors ) : ?>
+		<?php elseif ( array() === $integrity_errors && ! $scan_incomplete ) : ?>
 		<div class="pyro-scope-notice info">
 			<h3>コアファイルの整合性は正常です ✅</h3>
 			<p>WordPressコアファイルは、WordPress.orgの公式ファイルと一致しています。</p>
@@ -99,7 +99,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<tbody>
 				<?php foreach ( $files as $file_path => $cause ) : ?>
 				<tr>
-					<td><code><?php echo esc_html( str_replace( ABSPATH, '', (string) $file_path ) ); ?></code></td>
+					<td><code><?php echo esc_html( str_replace( wp_normalize_path( ABSPATH ), '', wp_normalize_path( (string) $file_path ) ) ); ?></code></td>
 					<td><?php echo esc_html( (string) $cause ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -150,7 +150,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php endforeach; ?>
 		</ul>
 	</div>
-	<?php else : ?>
+	<?php elseif ( ! $scan_incomplete ) : ?>
 	<div class="pyro-scope-notice info">
 		<h3>更新対象のプラグインは検出されませんでした</h3>
 	</div>

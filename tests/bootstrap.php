@@ -133,6 +133,7 @@ function pyro_scope_test_reset_wordpress_state(): void
         'remote_get'         => null,
         'update_plugins'     => null,
         'update_option_failures' => [],
+        'set_transient_failures' => [],
         'before_db_query'    => null,
         'current_user_can'   => true,
         'ajax_response'      => null,
@@ -425,6 +426,11 @@ function current_user_can(string $capability): bool
     return (bool) $GLOBALS['pyro_scope_test_wp']['current_user_can'];
 }
 
+function wp_die(string $message = '', string $title = '', array|int $args = []): never
+{
+    throw new RuntimeException('wp_die: ' . $message);
+}
+
 function wp_send_json_success(array $value = [], ?int $status_code = null): never
 {
     $GLOBALS['pyro_scope_test_wp']['ajax_response'] = [
@@ -571,6 +577,14 @@ function get_transient(string $key): mixed
 
 function set_transient(string $key, mixed $value, int $expiration = 0): bool
 {
+    if (in_array($key, $GLOBALS['pyro_scope_test_wp']['set_transient_failures'], true)) {
+        return false;
+    }
+    if (array_key_exists($key, $GLOBALS['pyro_scope_test_wp']['transients'])
+        && $GLOBALS['pyro_scope_test_wp']['transients'][$key] === $value
+    ) {
+        return false;
+    }
     $GLOBALS['pyro_scope_test_wp']['transients'][$key] = $value;
     return true;
 }

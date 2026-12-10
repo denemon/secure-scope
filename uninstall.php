@@ -95,8 +95,11 @@ if ( is_multisite() ) {
 		)
 	) as $pyro_scope_site_id ) {
 		switch_to_blog( (int) $pyro_scope_site_id );
-		$pyro_scope_cleanup();
-		restore_current_blog();
+		try {
+			$pyro_scope_cleanup();
+		} finally {
+			restore_current_blog();
+		}
 	}
 } else {
 	$pyro_scope_cleanup();

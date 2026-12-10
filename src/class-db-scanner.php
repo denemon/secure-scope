@@ -176,7 +176,10 @@ final class Db_Scanner {
 
 				$inline_content = (string) $row->{$content_field};
 				$cause          = $this->match_signatures( $inline_content );
-				if ( null === $cause && strlen( $inline_content ) > self::INLINE_CHARS ) {
+				$inline_length  = function_exists( 'mb_strlen' )
+					? mb_strlen( $inline_content, 'UTF-8' )
+					: strlen( $inline_content );
+				if ( null === $cause && $inline_length > self::INLINE_CHARS ) {
 					$state['long'] = array(
 						'id'       => (int) $row->{$id_field},
 						'offset'   => 1,

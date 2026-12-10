@@ -167,6 +167,26 @@ final class PyroScopeTest extends TestCase
         $this->assertStringNotContainsString('Failure at <script>', $html);
     }
 
+    public function test_incomplete_results_never_render_clean_integrity_or_update_banners(): void
+    {
+        $html = (new Results_Renderer())->render([
+            'log'              => ['Could not schedule the next scan batch.'],
+            'integrity'        => [],
+            'integrity_errors' => [],
+            'files'            => [],
+            'db'               => [],
+            'updates'          => [],
+            'update_errors'    => [],
+            'modules'          => ['scanner' => true, 'integrity' => true, 'updates' => true],
+            'scan_incomplete'  => true,
+        ]);
+
+        $this->assertStringContainsString('スキャンは完了していません', $html);
+        $this->assertStringNotContainsString('コアファイルの整合性は正常です', $html);
+        $this->assertStringNotContainsString('不審なファイル・DBエントリは検出されませんでした', $html);
+        $this->assertStringNotContainsString('更新対象のプラグインは検出されませんでした', $html);
+    }
+
     public function test_malformed_stored_results_are_not_rendered(): void
     {
         update_option(Settings::RESULTS_KEY, [
@@ -259,6 +279,23 @@ final class PyroScopeTest extends TestCase
         $this->assertSame('Command Execution From Input', $result['findings'][wp_normalize_path($prefix_bypass)]);
         $this->assertSame('Advanced Obfuscation', $result['findings'][wp_normalize_path($large)]);
         $this->assertSame([], $result['errors']);
+    }
+
+    public function test_file_scan_detects_get_and_cookie_eval_and_cookie_include(): void
+    {
+        $get_eval = ABSPATH . 'wp-content/mu-plugins/get-eval.php';
+        $cookie_eval = ABSPATH . 'wp-content/mu-plugins/cookie-eval.php';
+        $cookie_include = ABSPATH . 'wp-content/mu-plugins/cookie-include.php';
+
+        $this->create_file($get_eval, "<?php eval(\$_GET['cmd']);");
+        $this->create_file($cookie_eval, "<?php eval(\$_COOKIE['cmd']);");
+        $this->create_file($cookie_include, "<?php include \$_COOKIE['target'];");
+
+        $result = $this->scan_batches($this->file_scanner([]));
+
+        $this->assertSame('User Input Eval', $result['findings'][wp_normalize_path($get_eval)]);
+        $this->assertSame('User Input Eval', $result['findings'][wp_normalize_path($cookie_eval)]);
+        $this->assertSame('User Input Include', $result['findings'][wp_normalize_path($cookie_include)]);
     }
 
     public function test_single_large_file_resumes_from_its_byte_offset(): void
@@ -503,6 +540,47 @@ final class PyroScopeTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_db_scan_measures_inline_limit_by_characters_for_multibyte_content(): void
+    {
+        global $wpdb;
+        $wpdb = new class {
+            public string $posts = 'wp_posts';
+            public string $options = 'wp_options';
+            public string $comments = 'wp_comments';
+            public string $last_error = '';
+            public int $long_queries = 0;
+
+            public function prepare(string $query, mixed ...$args): string
+            {
+                return $query;
+            }
+
+            public function get_results(string $query): array
+            {
+                if (str_contains($query, '`wp_posts`')) {
+                    return [(object) [
+                        'ID'           => 5,
+                        // 10,000 Japanese characters = 30,000 bytes (> 20,000 bytes, <= 20,000 chars).
+                        'post_content' => str_repeat('あ', 10000),
+                    ]];
+                }
+                return [];
+            }
+
+            public function get_var(string $query): ?string
+            {
+                ++$this->long_queries;
+                return 'x';
+            }
+        };
+
+        $result = $this->scan_batches(new Db_Scanner());
+
+        $this->assertSame([], $result['findings']);
+        $this->assertSame([], $result['errors']);
+        $this->assertSame(0, $wpdb->long_queries);
+    }
+
     public function test_integrity_uses_site_locale_and_reports_added_executable_files(): void
     {
         global $wp_version, $wp_local_package;
@@ -604,6 +682,50 @@ final class PyroScopeTest extends TestCase
         $this->assertSame('second', get_option(Settings::LOCK_KEY)['owner']);
     }
 
+    public function test_scan_session_store_accepts_unchanged_payload_and_rejects_storage_failure(): void
+    {
+        $session = new Scan_Session();
+        $owner = Scan_Session::new_id();
+        $payload = [
+            'data'  => $this->plugin->runner->new_scan_data(),
+            'steps' => ['files'],
+        ];
+
+        $this->assertTrue($session->store($owner, $payload));
+        // set_transient() returns false when the stored value is unchanged.
+        $this->assertTrue($session->store($owner, $payload));
+
+        $GLOBALS['pyro_scope_test_wp']['set_transient_failures'][] = Settings::SESSION_PREFIX . $owner;
+        $changed = [
+            'data'  => $this->plugin->runner->new_scan_data(),
+            'steps' => ['db'],
+        ];
+        $this->assertFalse($session->store($owner, $changed));
+    }
+
+    public function test_scan_session_acquire_aborts_on_insert_database_error(): void
+    {
+        global $wpdb;
+        $wpdb = new class {
+            public string $options = 'wp_options';
+            public int $queries = 0;
+
+            public function prepare(string $query, mixed ...$args): string
+            {
+                return $query;
+            }
+
+            public function query(string $query): int|false
+            {
+                ++$this->queries;
+                return false;
+            }
+        };
+
+        $this->assertFalse((new Scan_Session())->acquire(Scan_Session::new_id()));
+        $this->assertSame(1, $wpdb->queries);
+    }
+
     public function test_scheduled_scan_continues_in_batches_without_duplicate_event_failure(): void
     {
         $directory = ABSPATH . 'wp-content/uploads/scheduled-batch';
@@ -683,10 +805,13 @@ final class PyroScopeTest extends TestCase
             'empty.php'    => '',
         ];
         $suspicious = [
-            'payload.php'  => "<?php\necho 'anything';\n",
+            'payload.php'        => "<?php\necho 'anything';\n",
             /* 1行コメントは閉じタグで終わるため、これは script を出力する。 */
-            'sneaky.php'   => '<?php // x ?><script>alert(1)</script>',
-            'shorttag.php' => '<?= $x ?>',
+            'sneaky.php'         => '<?php // x ?><script>alert(1)</script>',
+            'shorttag.php'       => '<?= $x ?>',
+            /* 開始タグが無いコメント風テキストはそのまま出力されるため無害ではない。 */
+            'comment_no_tag.php' => '// <script>alert(1)</script>',
+            'block_no_tag.php'   => '/* <script>alert(1)</script> */',
         ];
         foreach ($inert + $suspicious as $name => $contents) {
             $this->create_file(ABSPATH . $directory . $name, $contents);
@@ -919,6 +1044,19 @@ final class PyroScopeTest extends TestCase
         $this->assertSame($before, get_option(Settings::OPTIONS_KEY));
         $this->assertSame($before, $this->plugin->settings->all());
         $this->assertStringContainsString('設定を保存できませんでした。', $html);
+    }
+
+    public function test_admin_page_render_rejects_unauthorized_users(): void
+    {
+        $GLOBALS['pyro_scope_test_wp']['current_user_can'] = false;
+        $_POST = [
+            'pyro_scope_save_settings' => '1',
+            'enable_scanner'           => '0',
+        ];
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('wp_die: Permission denied.');
+        $this->plugin->admin_page->render();
     }
 
     /**
