@@ -4,7 +4,7 @@ Tags: security, malware, integrity, scanner, monitoring
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 3.5.2
+Stable tag: 3.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,11 +47,24 @@ Scheduled scans run in batches through WP-Cron, which only runs when the site re
 
 Pyro Scope stores settings, the latest result and timestamp, one short-lived lock, one checksum-cache transient, temporary scan-session transients, and two cron hooks. It creates no custom tables, posts, or user metadata. WordPress uninstall removes this data on every site of a multisite network.
 
+= What changed in 3.5.3? =
+
+This release fixes session storage edge cases on unchanged batches, incomplete-scan result rendering, multibyte DB length checks, uploads stub validation, and signature coverage, and improves admin UI resilience and performance. No settings migration is required.
+
 = What changed in 3.5.2? =
 
 The first automatic weekly scan now runs one week after activation instead of immediately. No settings migration is required.
 
 == Changelog ==
+
+= 3.5.3 =
+
+* Fixed unchanged session transient handling and lock-acquisition cache/error handling.
+* Prevented incomplete or failed scans from rendering clean integrity or plugin-update banners.
+* Fixed multibyte character-length measurement for inline DB scanning.
+* Required a `<?php` opening tag for non-empty inert upload stubs and expanded user-input eval/include signatures.
+* Added explicit admin capability checks, Windows path normalization, resumable file stat-cache clearing, multisite new-site initialization, and admin AJAX response validation.
+* Lazy-loaded settings, compacted scanner directory queues, added live file/DB batch progress logs, moved inline admin styles to CSS, and notified admins when invalid whitelist lines are skipped.
 
 = 3.5.2 =
 

@@ -4,7 +4,7 @@ WordPress security monitoring plugin for file signatures, database content, core
 
 Pyro Scope is not a complete vulnerability scanner. A clean result means that every enabled check completed without matching the implemented rules; it does not guarantee that a site is malware-free.
 
-- Stable tag: 3.5.2
+- Stable tag: 3.5.3
 - License: GPLv2 or later
 - PHP: 8.1 or later
 - WordPress: 6.0 or later (tested through 7.0)
@@ -167,7 +167,7 @@ deactivation, hooks, conditional assets, non-autoloaded settings, concurrent
 real-MySQL locking and replacement-owner protection, transient sessions,
 Plugin Check, and a clean WordPress debug log.
 
-The current suite contains 35 tests and 139 assertions. It covers initialization, assets, result states and saved logs, malformed stored data, settings failures, whitelist validation, large-file byte-offset resumption, file traversal state, DB errors and pagination, transient exclusion, oversized-value resumption and end detection, checksum validation and traversal, lock races, cron continuation, AJAX cleanup, and update-metadata completeness.
+The current suite contains 41 tests and 165 assertions. It covers initialization, assets, result states and saved logs, malformed stored data, settings failures, whitelist validation, large-file byte-offset resumption, file traversal state, DB errors and pagination, transient exclusion, oversized-value resumption and end detection, checksum validation and traversal, lock races, cron continuation, AJAX cleanup, and update-metadata completeness.
 
 Phase 3 browser acceptance covers authenticated settings submission, a complete
 multi-request manual scan, lock-conflict recovery, ARIA progress state, browser
@@ -198,12 +198,23 @@ Production responsibilities are separated as follows:
 
 ## Upgrade notes
 
+Version 3.5.3 requires no settings migration.
+
 Version 3.5.2 requires no settings migration. Its first automatic weekly scan
 is scheduled one week after activation instead of running immediately.
 
 Version 3.5.1 intentionally removes obsolete compatibility paths. The former `enable_vuln` setting is replaced by `enable_updates`, the default whitelist is empty, old result shapes are not rendered, and pre-3.x public JSON logs are not migrated. Re-save settings and run a fresh scan after upgrading.
 
 ## Changelog
+
+### 3.5.3
+
+- Fixed `Scan_Session::store()` treating unchanged session transients as storage failures, and guarded `Scan_Session::acquire()` against database insert errors and stale `notoptions` cache entries.
+- Prevented incomplete or failed scans from rendering clean core-integrity or plugin-update banners.
+- Fixed multibyte character-length detection in `Db_Scanner` so normal Japanese/UTF-8 content is not falsely treated as oversized.
+- Tightened `File_Scanner::is_inert_stub()` to require a `<?php` opening tag for non-empty files, expanded `User Input Eval` / `User Input Include` to cover `$_GET` and `$_COOKIE`, removed the shadowed `Eval Base64 Decode` rule, and bounded `Command Execution From Input`.
+- Hardened admin page capability checks, Windows `ABSPATH` stripping, file resume `clearstatcache()`, core symlink/read checks, multisite `wp_initialize_site` setup, and admin AJAX response validation.
+- Lazy-loaded plugin settings, compacted visited directory queues, added live file/DB batch progress logs, moved inline admin styles to CSS, and added invalid-whitelist warnings.
 
 ### 3.5.2
 

@@ -2,7 +2,7 @@
 /*
 Plugin Name: Pyro Scope
 Description: WordPressのファイル・データベース・コア整合性・プラグイン更新を確認するセキュリティ監視プラグイン
-Version: 3.5.2
+Version: 3.5.3
 Author: Ikkido-den (一揆堂田)
 Requires PHP: 8.1
 Requires at least: 6.0

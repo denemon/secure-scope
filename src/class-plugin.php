@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Plugin {
 
-	public const VERSION = '3.5.2';
+	public const VERSION = '3.5.3';
 
 	private static ?self $instance = null;
 
