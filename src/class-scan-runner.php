@@ -127,10 +127,12 @@ final class Scan_Runner {
 				$scan_data['log'][]           = 'File scan error: ' . $error;
 				$scan_data['scan_incomplete'] = true;
 			}
-			if ( $file_result['done'] ) {
-				$scan_data['log'][] = count( $scan_data['files'] ) . ' suspicious files found.';
+			if ( ! $file_result['done'] ) {
+				$scan_data['log'][] = 'Scanned ' . (int) ( $file_result['state']['entries'] ?? 0 ) . ' filesystem entries...';
+				return false;
 			}
-			return $file_result['done'];
+			$scan_data['log'][] = count( $scan_data['files'] ) . ' suspicious files found.';
+			return true;
 		}
 
 		if ( 'db' === $step ) {
@@ -144,10 +146,14 @@ final class Scan_Runner {
 				$scan_data['log'][]           = 'DB scan error: ' . $error;
 				$scan_data['scan_incomplete'] = true;
 			}
-			if ( $db_result['done'] ) {
-				$scan_data['log'][] = count( $scan_data['db'] ) . ' suspicious DB entries found.';
+			if ( ! $db_result['done'] ) {
+				$db_tables          = array( 'posts', 'options', 'comments' );
+				$table_label        = $db_tables[ (int) ( $db_result['state']['table'] ?? 0 ) ] ?? 'database';
+				$scan_data['log'][] = 'Scanning ' . $table_label . ' (cursor ' . (int) ( $db_result['state']['cursor'] ?? 0 ) . ')...';
+				return false;
 			}
-			return $db_result['done'];
+			$scan_data['log'][] = count( $scan_data['db'] ) . ' suspicious DB entries found.';
+			return true;
 		}
 
 		if ( 'updates' === $step ) {

@@ -30,11 +30,12 @@ for current_config in "${configs[@]}"; do
     run_wp eval-file wp-content/plugins/pyro-scope/tests/runtime-smoke.php
 
     if [[ "$current_config" == ".wp-env.json" ]]; then
+        plugin_version=$(php -r '$source=file_get_contents($argv[1]); preg_match("/^Version:\\s*(.+)$/m", $source, $match); echo trim($match[1]);' pyro-scope.php)
         run_wp plugin install plugin-check --force --activate
         run_wp plugin check pyro-scope -- \
             --format=strict-table \
             --exclude-directories=bin,tests,vendor,node_modules \
-            --exclude-files=.DS_Store,.distignore,.gitattributes,.gitignore,.wp-env.json,.wp-env.wp60.json,AGENTS.md,CLAUDE.md,composer.json,composer.lock,package.json,package-lock.json,phpcs.xml.dist,phpunit.xml.dist,pyro-scope-3.5.2.zip
+            --exclude-files=".DS_Store,.distignore,.gitattributes,.gitignore,.wp-env.json,.wp-env.wp60.json,AGENTS.md,CLAUDE.md,composer.json,composer.lock,package.json,package-lock.json,phpcs.xml.dist,phpunit.xml.dist,pyro-scope-${plugin_version}.zip"
     fi
 
     if [[ "$current_config" == ".wp-env.wp60.json" ]]; then

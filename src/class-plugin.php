@@ -55,11 +55,36 @@ final class Plugin {
 		self::for_each_site(
 			$network_wide,
 			static function (): void {
-				if ( ! wp_next_scheduled( Scan_Controller::HOOK_WEEKLY ) ) {
-					wp_schedule_event( time() + WEEK_IN_SECONDS, 'weekly', Scan_Controller::HOOK_WEEKLY );
-				}
+				self::activate_current_site();
 			}
 		);
+	}
+
+	/** ネットワーク有効化中に新規作成されたマルチサイト子サイトを初期化する。 */
+	public static function initialize_site( object $new_site ): void {
+		if ( ! isset( $new_site->blog_id ) ) {
+			return;
+		}
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( ! is_plugin_active_for_network( plugin_basename( dirname( __DIR__ ) . '/pyro-scope.php' ) ) ) {
+			return;
+		}
+
+		switch_to_blog( (int) $new_site->blog_id );
+		try {
+			self::activate_current_site();
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	private static function activate_current_site(): void {
+		( new Settings() )->ensure_defaults();
+		if ( ! wp_next_scheduled( Scan_Controller::HOOK_WEEKLY ) ) {
+			wp_schedule_event( time() + WEEK_IN_SECONDS, 'weekly', Scan_Controller::HOOK_WEEKLY );
+		}
 	}
 
 	public static function deactivate( bool $network_wide = false ): void {
@@ -84,6 +109,7 @@ final class Plugin {
 		add_action( 'wp_ajax_' . Scan_Controller::AJAX_ACTION, array( $this->scan_controller, 'ajax_run_scan' ) );
 		add_action( Scan_Controller::HOOK_WEEKLY, array( $this->scan_controller, 'run_scheduled_scan' ) );
 		add_action( Scan_Controller::HOOK_CONTINUE, array( $this->scan_controller, 'continue_scheduled_scan' ) );
+		add_action( 'wp_initialize_site', array( self::class, 'initialize_site' ), 10, 1 );
 	}
 
 	private static function for_each_site( bool $network_wide, callable $callback ): void {

@@ -27,29 +27,34 @@ final class Settings {
 	/** Transient holding the WordPress.org checksum table for the running scan. */
 	public const CHECKSUM_KEY = 'pyro_scope_core_checksums';
 
-	/** @var array<string, mixed> */
-	private array $options;
+	/** @var array<string, mixed>|null */
+	private ?array $options = null;
 
 	/** @var array<string, mixed> */
-	private const DEFAULTS = array(
+	public const DEFAULTS = array(
 		'enable_scanner'   => 1,
 		'enable_integrity' => 1,
 		'enable_updates'   => 1,
 		'whitelist_paths'  => array(),
 	);
 
-	public function __construct() {
+	public function ensure_defaults(): void {
 		$this->load();
 	}
 
-	private function load(): void {
+	/** @return array<string, mixed> */
+	private function load(): array {
+		if ( null !== $this->options ) {
+			return $this->options;
+		}
+
 		/** @var array<string, mixed>|false $saved */
 		$saved = get_option( self::OPTIONS_KEY, false );
 
 		if ( false === $saved ) {
 			add_option( self::OPTIONS_KEY, self::DEFAULTS, '', 'no' );
 			$this->options = self::DEFAULTS;
-			return;
+			return $this->options;
 		}
 
 		$known         = array_intersect_key( (array) $saved, self::DEFAULTS );
@@ -57,11 +62,13 @@ final class Settings {
 		if ( $this->options !== $saved ) {
 			update_option( self::OPTIONS_KEY, $this->options, false );
 		}
+
+		return $this->options;
 	}
 
 	/** @return array<string, mixed> */
 	public function all(): array {
-		return $this->options;
+		return $this->load();
 	}
 
 	/** @param array<string, mixed> $options */
@@ -85,10 +92,11 @@ final class Settings {
 
 	/** @return array{scanner: bool, integrity: bool, updates: bool} */
 	public function modules(): array {
+		$options = $this->load();
 		return array(
-			'scanner'   => ! empty( $this->options['enable_scanner'] ),
-			'integrity' => ! empty( $this->options['enable_integrity'] ),
-			'updates'   => ! empty( $this->options['enable_updates'] ),
+			'scanner'   => ! empty( $options['enable_scanner'] ),
+			'integrity' => ! empty( $options['enable_integrity'] ),
+			'updates'   => ! empty( $options['enable_updates'] ),
 		);
 	}
 
@@ -98,8 +106,9 @@ final class Settings {
 	 * @return list<string>
 	 */
 	public function whitelist_directories(): array {
+		$options    = $this->load();
 		$whitelist  = array();
-		$configured = is_array( $this->options['whitelist_paths'] ?? null ) ? $this->options['whitelist_paths'] : array();
+		$configured = is_array( $options['whitelist_paths'] ?? null ) ? $options['whitelist_paths'] : array();
 		foreach ( $configured as $entry ) {
 			if ( ! is_string( $entry ) ) {
 				continue;

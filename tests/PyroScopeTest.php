@@ -54,14 +54,16 @@ final class PyroScopeTest extends TestCase
             'whitelist_paths'  => [],
         ];
 
-        // Singleton 初期化時にデフォルト設定と主要フックが登録される。
-        $this->assertSame($expected, get_option(Settings::OPTIONS_KEY));
+        // Singleton 初期化時は主要フックのみ登録し、設定は初回参照時に遅延ロードする。
+        $this->assertFalse(get_option(Settings::OPTIONS_KEY, false));
         $this->assertSame($expected, $this->plugin->settings->all());
+        $this->assertSame($expected, get_option(Settings::OPTIONS_KEY));
         $this->assertSame(10, has_action('admin_menu', [$this->plugin->admin_page, 'register_menu']));
         $this->assertSame(10, has_action('admin_enqueue_scripts', [$this->plugin->admin_page, 'enqueue_assets']));
         $this->assertSame(10, has_action('wp_ajax_pyro_scope_run_scan', [$this->plugin->scan_controller, 'ajax_run_scan']));
         $this->assertSame(10, has_action('pyro_scope_weekly_scan_event', [$this->plugin->scan_controller, 'run_scheduled_scan']));
         $this->assertSame(10, has_action('pyro_scope_continue_scheduled_scan', [$this->plugin->scan_controller, 'continue_scheduled_scan']));
+        $this->assertSame(10, has_action('wp_initialize_site', [Plugin::class, 'initialize_site']));
     }
 
     public function test_activation_schedules_the_first_weekly_scan_one_week_later_once(): void
@@ -854,6 +856,8 @@ final class PyroScopeTest extends TestCase
 
         $this->assertArrayHasKey(wp_normalize_path($root . '/first/nested/deep.php'), $findings);
         $this->assertArrayHasKey(wp_normalize_path($root . '/second/b.php'), $findings);
+        $this->assertSame([], $state['directories']);
+        $this->assertSame(0, $state['directory_index']);
     }
 
     public function test_integrity_check_resumes_across_batches(): void
@@ -1020,6 +1024,7 @@ final class PyroScopeTest extends TestCase
         );
         $this->assertSame(get_option(Settings::OPTIONS_KEY), $this->plugin->settings->all());
         $this->assertStringContainsString('設定を保存しました。', $html);
+        $this->assertStringContainsString('3件の無効なホワイトリストパスを除外しました', $html);
         $this->assertStringContainsString(
             '<textarea name="whitelist_paths" rows="5" cols="60" class="large-text">wp-content/plugins/a</textarea>',
             $html
@@ -1028,7 +1033,7 @@ final class PyroScopeTest extends TestCase
 
     public function test_settings_form_reports_storage_failure(): void
     {
-        $before = get_option(Settings::OPTIONS_KEY);
+        $before = $this->plugin->settings->all();
         $GLOBALS['pyro_scope_test_wp']['update_option_failures'][] = Settings::OPTIONS_KEY;
         $_POST = [
             'pyro_scope_save_settings' => '1',

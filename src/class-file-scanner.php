@@ -188,6 +188,7 @@ final class File_Scanner {
 					$scan          = $this->scan_file_contents( $state['file'], $deadline, $bytes_read );
 					$state['file'] = $scan['state'];
 					if ( ! $scan['done'] ) {
+						$this->compact_directories( $state );
 						return compact( 'findings', 'errors', 'state' ) + array( 'done' => false );
 					}
 					$state['file'] = null;
@@ -209,10 +210,6 @@ final class File_Scanner {
 			}
 
 			if ( $directory_finished ) {
-				// 走査済みのパスは捨てる（セッションtransientの肥大を防ぐ）。
-				// unset ではなく空文字にするのは、空配列を serialize 往復させると
-				// 次の追加キーが 0 に巻き戻り、以降のディレクトリを取りこぼすため。
-				$state['directories'][ $index ] = '';
 				++$state['directory_index'];
 				$state['after'] = '';
 			}
@@ -221,11 +218,26 @@ final class File_Scanner {
 			}
 		}
 
+		$this->compact_directories( $state );
 		if ( ! $done && ! isset( $state['directories'][ (int) $state['directory_index'] ] ) ) {
 			$done = true;
 		}
 
 		return compact( 'findings', 'errors', 'state', 'done' );
+	}
+
+	/**
+	 * 走査済みディレクトリを配列から取り除き、セッション transient の肥大化を防ぐ。
+	 *
+	 * @param array<string, mixed> $state
+	 */
+	private function compact_directories( array &$state ): void {
+		$index = (int) $state['directory_index'];
+		if ( $index <= 0 ) {
+			return;
+		}
+		$state['directories']     = array_values( array_slice( $state['directories'], $index ) );
+		$state['directory_index'] = 0;
 	}
 
 	/**

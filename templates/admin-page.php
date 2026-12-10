@@ -3,10 +3,11 @@
  * Admin page template.
  *
  * Included from Pyro_Scope\Admin_Page::render().
- * Available variables: $settings_status (?bool), $scan_results_html (string),
- * $options (array), $last_scan_timestamp (mixed)
+ * Available variables: $settings_status (?bool), $rejected_whitelist (list<string>),
+ * $scan_results_html (string), $options (array), $last_scan_timestamp (mixed)
  *
  * @var ?bool                 $settings_status
+ * @var list<string>          $rejected_whitelist
  * @var string                $scan_results_html
  * @var array<string, mixed>  $options
  * @var mixed                 $last_scan_timestamp
@@ -16,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-( static function ( ?bool $settings_status, string $scan_results_html, array $options, mixed $last_scan_timestamp ): void {
+( static function ( ?bool $settings_status, array $rejected_whitelist, string $scan_results_html, array $options, mixed $last_scan_timestamp ): void {
 	?>
 <div class="wrap">
 	<h1>Pyro Scope</h1>
@@ -25,8 +26,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php elseif ( false === $settings_status ) : ?>
 		<div class="notice notice-error"><p>設定を保存できませんでした。</p></div>
 	<?php endif; ?>
+		<?php if ( true === $settings_status && array() !== $rejected_whitelist ) : ?>
+		<div class="notice notice-warning is-dismissible">
+			<p><?php echo (int) count( $rejected_whitelist ); ?>件の無効なホワイトリストパスを除外しました（ABSPATHからの相対パスのみ指定できます）。</p>
+		</div>
+	<?php endif; ?>
 
-	<p style="font-size:1.1em; background:#fff; padding:10px; border-left: 4px solid #72aee6;">
+	<p class="pyro-scope-last-scan">
 		<?php
 		if ( $last_scan_timestamp ) {
 			$formatted_date = wp_date(
@@ -42,14 +48,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</p>
 
 	<button id="pyro-scope-run-scan" class="button button-primary">手動スキャンを実行</button>
-	<div id="pyro-scope-progress-container" style="margin-top:10px; width:100%; background:#eee; height:20px; border-radius:3px; display:none;">
-		<div id="pyro-scope-progress-bar" role="progressbar" aria-label="スキャン進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%; height:100%; background:#0a0; transition: width 0.1s;"></div>
+	<div id="pyro-scope-progress-container" class="pyro-scope-progress-container">
+		<div id="pyro-scope-progress-bar" class="pyro-scope-progress-bar" role="progressbar" aria-label="スキャン進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
 	</div>
-	<pre id="pyro-scope-scan-log" aria-live="polite" style="margin-top:10px; background:#f5f5f5; padding:10px; height:200px; overflow:auto; border:1px solid #ccc;"></pre>
+	<pre id="pyro-scope-scan-log" class="pyro-scope-scan-log" aria-live="polite"></pre>
 
 	<div id="pyro-scope-results-container" aria-live="polite">
 		<?php
-		// generate_results_html は内部で全値をesc_html済み
+		// Results_Renderer::render() は内部で全動的値を esc_html 済み
         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo $scan_results_html;
 		?>
@@ -104,4 +110,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</form>
 </div>
 	<?php
-} )( $settings_status, $scan_results_html, $options, $last_scan_timestamp );
+} )( $settings_status, $rejected_whitelist, $scan_results_html, $options, $last_scan_timestamp );

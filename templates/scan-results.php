@@ -47,8 +47,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php else : ?>
 			<?php if ( array() !== $integrity_errors ) : ?>
 		<div class="pyro-scope-notice error">
-			<h3>Integrity Check Failed</h3>
-			<ul style="list-style:disc; margin-left:20px;">
+			<h3>コアファイル整合性チェックに失敗しました</h3>
+			<ul class="pyro-scope-notice-list">
 				<?php foreach ( $integrity_errors as $error ) : ?>
 					<li><?php echo esc_html( (string) $error ); ?></li>
 				<?php endforeach; ?>
@@ -59,7 +59,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="pyro-scope-notice warning">
 			<h3><?php echo esc_html( (string) $integrity_count ); ?>件のコアファイルの整合性に関する問題が検出されました 危険</h3>
 			<p>以下のWordPressコアファイルが、公式のファイルと異なります。改ざんの可能性が非常に高いです。</p>
-			<ul style="list-style:disc; margin-left:20px;">
+			<ul class="pyro-scope-notice-list">
 				<?php foreach ( $integrity_issues as $issue ) : ?>
 					<li><code><?php echo esc_html( (string) $issue ); ?></code></li>
 				<?php endforeach; ?>
@@ -134,7 +134,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php elseif ( ! empty( $update_errors ) ) : ?>
 	<div class="pyro-scope-notice error">
 		<h3>プラグイン更新情報を確認できませんでした</h3>
-		<ul style="list-style:disc; margin-left:20px;">
+		<ul class="pyro-scope-notice-list">
 				<?php foreach ( $update_errors as $error ) : ?>
 				<li><?php echo esc_html( (string) $error ); ?></li>
 			<?php endforeach; ?>
@@ -144,7 +144,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="pyro-scope-notice warning">
 		<h3><?php echo (int) count( $update_entries ); ?>件のプラグインが最新版ではありません</h3>
 		<p>以下のプラグインに更新があります。セキュリティ修正を含む可能性があるため、早急な更新を推奨します。</p>
-		<ul style="list-style:disc; margin-left:20px;">
+		<ul class="pyro-scope-notice-list">
 				<?php foreach ( $update_entries as $update ) : ?>
 				<li><?php echo esc_html( (string) $update ); ?></li>
 			<?php endforeach; ?>

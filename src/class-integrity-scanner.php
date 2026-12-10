@@ -185,7 +185,6 @@ final class Integrity_Scanner {
 			}
 
 			if ( $directory_finished ) {
-				$state['directories'][ $index ] = '';
 				++$state['directory_index'];
 				$state['after'] = '';
 			}
@@ -194,8 +193,23 @@ final class Integrity_Scanner {
 			}
 		}
 
+		$this->compact_directories( $state );
 		$done = ! isset( $state['directories'][ (int) $state['directory_index'] ] );
 		return compact( 'findings', 'errors', 'state', 'done' );
+	}
+
+	/**
+	 * 走査済みディレクトリを配列から取り除き、セッション transient の肥大化を防ぐ。
+	 *
+	 * @param array<string, mixed> $state
+	 */
+	private function compact_directories( array &$state ): void {
+		$index = (int) $state['directory_index'];
+		if ( $index <= 0 ) {
+			return;
+		}
+		$state['directories']     = array_values( array_slice( $state['directories'], $index ) );
+		$state['directory_index'] = 0;
 	}
 
 	/**

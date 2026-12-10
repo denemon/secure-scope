@@ -96,7 +96,7 @@ if (is_multisite()) {
     switch_to_blog((int) $subsite_ids[0]);
     try {
         $check(false !== wp_next_scheduled(Scan_Controller::HOOK_WEEKLY), 'The subsite weekly scan is not scheduled.');
-        new Settings();
+        (new Settings())->ensure_defaults();
         $subsite_autoload = $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT autoload FROM `{$wpdb->options}` WHERE option_name = %s",

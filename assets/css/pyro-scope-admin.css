@@ -57,3 +57,40 @@
     background: #f5f5f5;
     border: 1px solid #ccc;
 }
+
+.pyro-scope-last-scan {
+    font-size: 1.1em;
+    background: #fff;
+    padding: 10px;
+    border-left: 4px solid #72aee6;
+}
+
+.pyro-scope-progress-container {
+    margin-top: 10px;
+    width: 100%;
+    background: #eee;
+    height: 20px;
+    border-radius: 3px;
+    display: none;
+}
+
+.pyro-scope-progress-bar {
+    width: 0%;
+    height: 100%;
+    background: #0a0;
+    transition: width 0.1s;
+}
+
+.pyro-scope-scan-log {
+    margin-top: 10px;
+    background: #f5f5f5;
+    padding: 10px;
+    height: 200px;
+    overflow: auto;
+    border: 1px solid #ccc;
+}
+
+.pyro-scope-notice-list {
+    list-style: disc;
+    margin-left: 20px;
+}

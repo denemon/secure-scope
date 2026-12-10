@@ -69,7 +69,8 @@ final class Admin_Page {
 			wp_die( 'Permission denied.', '', array( 'response' => 403 ) );
 		}
 
-		$settings_status = $this->handle_settings_post();
+		$rejected_whitelist = array();
+		$settings_status    = $this->handle_settings_post( $rejected_whitelist );
 
 		// --- テンプレート変数の準備 ---
 		$scan_results_html = '';
@@ -83,8 +84,12 @@ final class Admin_Page {
 		include dirname( __DIR__ ) . '/templates/admin-page.php';
 	}
 
-	/** Persist a submitted settings form; null means that no form was submitted. */
-	private function handle_settings_post(): ?bool {
+	/**
+	 * Persist a submitted settings form; null means that no form was submitted.
+	 *
+	 * @param list<string> $rejected_whitelist Invalid whitelist lines skipped during sanitization.
+	 */
+	private function handle_settings_post( array &$rejected_whitelist ): ?bool {
 		if ( ! isset( $_POST['pyro_scope_save_settings'] ) ) {
 			return null;
 		}
@@ -99,9 +104,15 @@ final class Admin_Page {
 		if ( isset( $_POST['whitelist_paths'] ) && is_string( $_POST['whitelist_paths'] ) ) {
 			$lines = explode( "\n", sanitize_textarea_field( wp_unslash( $_POST['whitelist_paths'] ) ) );
 			foreach ( $lines as $line ) {
-				$normalized = Settings::normalize_whitelist_entry( $line );
+				$trimmed = trim( $line );
+				if ( '' === $trimmed ) {
+					continue;
+				}
+				$normalized = Settings::normalize_whitelist_entry( $trimmed );
 				if ( null !== $normalized ) {
 					$whitelist[] = $normalized;
+				} else {
+					$rejected_whitelist[] = $trimmed;
 				}
 			}
 			$whitelist = array_values( array_unique( $whitelist ) );
